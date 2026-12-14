@@ -307,6 +307,8 @@ pub struct SecuritySchemeView {
     pub api_key_name: Option<String>,
     pub api_key_location: Option<&'static str>,
     pub bearer_format: Option<String>,
+    /// Scheme name for an `http` scheme other than basic / bearer.
+    pub http_scheme: Option<String>,
     pub oauth2_flows: Vec<OAuth2FlowView>,
     pub open_id_connect_url: Option<String>,
     pub token_exchange: Option<TokenExchangeView>,
@@ -323,6 +325,7 @@ impl SecuritySchemeView {
             api_key_name: None,
             api_key_location: None,
             bearer_format: None,
+            http_scheme: None,
             oauth2_flows: Vec::new(),
             open_id_connect_url: None,
             token_exchange: parse_token_exchange(spec, s),
@@ -341,6 +344,10 @@ impl SecuritySchemeView {
             SecuritySchemeKind::HttpBearer { bearer_format } => {
                 view.kind = "http-bearer";
                 view.bearer_format = bearer_format.clone();
+            }
+            SecuritySchemeKind::HttpOther { scheme } => {
+                view.kind = "http-other";
+                view.http_scheme = Some(scheme.clone());
             }
             SecuritySchemeKind::MutualTls => view.kind = "mutual-tls",
             SecuritySchemeKind::Oauth2(OAuth2Scheme { flows }) => {
@@ -485,6 +492,7 @@ fn requirement_view(
             SecuritySchemeKind::ApiKey(_) => "api-key",
             SecuritySchemeKind::HttpBasic => "http-basic",
             SecuritySchemeKind::HttpBearer { .. } => "http-bearer",
+            SecuritySchemeKind::HttpOther { .. } => "http-other",
             SecuritySchemeKind::MutualTls => "mutual-tls",
             SecuritySchemeKind::Oauth2(_) => "oauth2",
             SecuritySchemeKind::OpenIdConnect { .. } => "open-id-connect",
@@ -583,6 +591,8 @@ fn synthetic_display(spec: &Ir, asset_prefix: &str, t: &NamedType) -> String {
         }
         TypeDef::EnumString(_) => "enum<string>".to_string(),
         TypeDef::EnumInt(_) => "enum<integer>".to_string(),
+        TypeDef::EnumBool(_) => "enum<boolean>".to_string(),
+        TypeDef::EnumNumber(_) => "enum<number>".to_string(),
         TypeDef::Union(u) => {
             // List the variants joined by `|`. Each variant's display
             // recurses through `render_typeref`, so a nested `T | null`
@@ -704,6 +714,14 @@ fn inline_schema_view(
         }
         TypeDef::EnumInt(e) => {
             view.kind = "enum-int";
+            view.enum_values = e.values.iter().map(|v| v.value.to_string()).collect();
+        }
+        TypeDef::EnumBool(e) => {
+            view.kind = "enum-bool";
+            view.enum_values = e.values.iter().map(|v| v.value.to_string()).collect();
+        }
+        TypeDef::EnumNumber(e) => {
+            view.kind = "enum-number";
             view.enum_values = e.values.iter().map(|v| v.value.to_string()).collect();
         }
         TypeDef::Union(u) => {
@@ -1393,6 +1411,14 @@ pub fn schema_view(
             view.kind = "enum-int";
             view.enum_values = e.values.iter().map(|v| v.value.to_string()).collect();
         }
+        TypeDef::EnumBool(e) => {
+            view.kind = "enum-bool";
+            view.enum_values = e.values.iter().map(|v| v.value.to_string()).collect();
+        }
+        TypeDef::EnumNumber(e) => {
+            view.kind = "enum-number";
+            view.enum_values = e.values.iter().map(|v| v.value.to_string()).collect();
+        }
         TypeDef::Union(u) => {
             view.kind = "union";
             view.union_kind = match u.kind {
@@ -1943,7 +1969,10 @@ pub fn schemas_index_page(
             let kind = match &t.definition {
                 TypeDef::Object(_) => "object",
                 TypeDef::Array(_) => "array",
-                TypeDef::EnumString(_) | TypeDef::EnumInt(_) => "enum",
+                TypeDef::EnumString(_)
+                | TypeDef::EnumInt(_)
+                | TypeDef::EnumBool(_)
+                | TypeDef::EnumNumber(_) => "enum",
                 TypeDef::Union(_) => "union",
                 TypeDef::Primitive(_) => "primitive",
                 TypeDef::Null => "null",
@@ -1965,7 +1994,7 @@ pub fn schemas_index_page(
             }
         })
         .collect();
-    entries.sort_by(|a, b| a.title.to_lowercase().cmp(&b.title.to_lowercase()));
+    entries.sort_by_key(|e| e.title.to_lowercase());
     let mut crumbs = crumbs_home(&asset_prefix);
     crumbs.push(Crumb {
         label: "Schemas".into(),

@@ -50,6 +50,8 @@
       </div>
       <p class="auth-form__hint"><small>Stored in <code>sessionStorage</code> for this tab only.</small></p>
     </form>
+    {% elif scheme.kind == "http-other" %}
+    <p>HTTP <code>{{ scheme.http_scheme }}</code> authentication. Send <code>Authorization: {{ scheme.http_scheme }} &lt;credentials&gt;</code>.</p>
     {% elif scheme.kind == "mutual-tls" %}
     <p>Mutual TLS. Provide a client certificate during the TLS handshake.</p>
     {% elif scheme.kind == "oauth2" %}

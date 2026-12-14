@@ -205,6 +205,14 @@ impl<'a> Renderer<'a> {
                 let arr: Vec<Value> = values.iter().map(|v| json!(v.value)).collect();
                 json!({ "type": "integer", "enum": arr })
             }
+            TypeDef::EnumBool(e) => {
+                let arr: Vec<Value> = e.values.iter().map(|v| json!(v.value)).collect();
+                json!({ "type": "boolean", "enum": arr })
+            }
+            TypeDef::EnumNumber(e) => {
+                let arr: Vec<Value> = e.values.iter().map(|v| json!(v.value)).collect();
+                json!({ "type": "number", "enum": arr })
+            }
             TypeDef::Union(u) => self.render_union(u),
             TypeDef::Null => json!({ "type": "null" }),
             // The JSON Schema "any" schema is the empty schema, which

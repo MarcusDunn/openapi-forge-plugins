@@ -73,7 +73,10 @@ pub fn type_ref_to_rust(spec: &ir::Ir, type_ref: &str, models_path: &ModelsPath)
             }
             named_type_path(models_path, &naming::rust_type_name(named))
         }
-        ir::TypeDef::EnumString(_) | ir::TypeDef::EnumInt(_) => {
+        ir::TypeDef::EnumString(_)
+        | ir::TypeDef::EnumInt(_)
+        | ir::TypeDef::EnumBool(_)
+        | ir::TypeDef::EnumNumber(_) => {
             named_type_path(models_path, &naming::rust_type_name(named))
         }
         ir::TypeDef::Primitive(p) => primitive_to_rust(p),
@@ -238,9 +241,11 @@ pub fn variant_ident_for(spec: &ir::Ir, type_ref: &str) -> String {
                 naming::pascal_case(&named.id)
             }
         }
-        ir::TypeDef::EnumString(_) | ir::TypeDef::EnumInt(_) | ir::TypeDef::Union(_) => {
-            naming::pascal_case(&named.id)
-        }
+        ir::TypeDef::EnumString(_)
+        | ir::TypeDef::EnumInt(_)
+        | ir::TypeDef::EnumBool(_)
+        | ir::TypeDef::EnumNumber(_)
+        | ir::TypeDef::Union(_) => naming::pascal_case(&named.id),
         ir::TypeDef::Null => "Null".into(),
         ir::TypeDef::Any => "Any".into(),
     }
