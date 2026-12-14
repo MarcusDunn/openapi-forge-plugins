@@ -69,6 +69,8 @@ pub fn seed_from_definition(def: &ir::TypeDef, queue: &mut VecDeque<String>) {
         }
         ir::TypeDef::EnumString(_)
         | ir::TypeDef::EnumInt(_)
+        | ir::TypeDef::EnumBool(_)
+        | ir::TypeDef::EnumNumber(_)
         | ir::TypeDef::Null
         | ir::TypeDef::Any => {}
     }

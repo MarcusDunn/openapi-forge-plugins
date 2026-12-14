@@ -71,6 +71,8 @@ fn render_named(spec: &ir::Ir, named: &ir::NamedType) -> TokenStream {
         ir::TypeDef::Object(o) => render_struct(spec, &name, &docs, o),
         ir::TypeDef::EnumString(e) => render_string_enum(&name, &docs, e),
         ir::TypeDef::EnumInt(e) => render_int_enum(&name, &docs, e),
+        ir::TypeDef::EnumBool(e) => render_bool_enum(&name, &docs, e),
+        ir::TypeDef::EnumNumber(e) => render_number_enum(&name, &docs, e),
         // `Any` lowers to a `pub type #name = serde_json::Value;` alias,
         // same shape as the primitive / array aliases (the use site
         // inlines `serde_json::Value` regardless, so the alias only earns
@@ -173,7 +175,10 @@ fn unique_variant_names(spec: &ir::Ir, u: &ir::UnionType) -> Vec<String> {
 fn should_emit_named(named: &ir::NamedType) -> bool {
     match &named.definition {
         ir::TypeDef::Object(o) => types::additional_properties_only(o).is_none(),
-        ir::TypeDef::EnumString(_) | ir::TypeDef::EnumInt(_) => true,
+        ir::TypeDef::EnumString(_)
+        | ir::TypeDef::EnumInt(_)
+        | ir::TypeDef::EnumBool(_)
+        | ir::TypeDef::EnumNumber(_) => true,
         ir::TypeDef::Union(_) => true,
         ir::TypeDef::Primitive(_) | ir::TypeDef::Array(_) | ir::TypeDef::Any => {
             named.original_name.is_some()
@@ -357,6 +362,133 @@ fn render_int_enum(name: &Ident, docs: &TokenStream, e: &ir::EnumIntType) -> Tok
                 std::fmt::Display::fmt(&v, f)
             }
         }
+    }
+}
+
+/// Render a boolean `const` / enum (`const: true` today) as a fieldless
+/// enum that only accepts its listed values on the wire. Same shape as
+/// [`render_int_enum`], with `bool` as the carrier.
+fn render_bool_enum(name: &Ident, docs: &TokenStream, e: &ir::EnumBoolType) -> TokenStream {
+    let mut variants = TokenStream::new();
+    let mut to_arms = TokenStream::new();
+    let mut from_arms = TokenStream::new();
+    let mut seen = std::collections::HashSet::new();
+    for value in &e.values {
+        if !seen.insert(value.value) {
+            continue;
+        }
+        let variant = format_ident!("{}", if value.value { "True" } else { "False" });
+        let val = value.value;
+        variants.extend(quote! { #variant, });
+        to_arms.extend(quote! { #name::#variant => #val, });
+        from_arms.extend(quote! { #val => Ok(#name::#variant), });
+    }
+    let err_msg = format!("unknown {name} value: {{}}");
+    quote! {
+        #docs
+        #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+        #[serde(into = "bool", try_from = "bool")]
+        pub enum #name {
+            #variants
+        }
+
+        impl From<#name> for bool {
+            fn from(v: #name) -> bool {
+                match v {
+                    #to_arms
+                }
+            }
+        }
+
+        impl std::convert::TryFrom<bool> for #name {
+            type Error = String;
+            #[allow(unreachable_patterns)]
+            fn try_from(v: bool) -> Result<Self, Self::Error> {
+                match v {
+                    #from_arms
+                    other => Err(format!(#err_msg, other)),
+                }
+            }
+        }
+
+        impl std::fmt::Display for #name {
+            fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                let v: bool = (*self).into();
+                std::fmt::Display::fmt(&v, f)
+            }
+        }
+    }
+}
+
+/// Render a number `const` / enum (`const: 1.5`) as a fieldless enum
+/// carried as `f64`. Floats rule out `Eq` / `Hash`, and float patterns,
+/// so the decode side compares with `==`.
+fn render_number_enum(name: &Ident, docs: &TokenStream, e: &ir::EnumNumberType) -> TokenStream {
+    let mut variants = TokenStream::new();
+    let mut to_arms = TokenStream::new();
+    let mut from_checks = TokenStream::new();
+    let mut seen = std::collections::HashSet::new();
+    for value in &e.values {
+        let variant_name = number_variant_name(value.value);
+        if !seen.insert(variant_name.clone()) {
+            continue;
+        }
+        let variant = format_ident!("{}", variant_name);
+        let val = Literal::f64_suffixed(value.value);
+        variants.extend(quote! { #variant, });
+        to_arms.extend(quote! { #name::#variant => #val, });
+        from_checks.extend(quote! {
+            if v == #val {
+                return Ok(#name::#variant);
+            }
+        });
+    }
+    let err_msg = format!("unknown {name} value: {{}}");
+    quote! {
+        #docs
+        #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+        #[serde(into = "f64", try_from = "f64")]
+        pub enum #name {
+            #variants
+        }
+
+        impl From<#name> for f64 {
+            fn from(v: #name) -> f64 {
+                match v {
+                    #to_arms
+                }
+            }
+        }
+
+        impl std::convert::TryFrom<f64> for #name {
+            type Error = String;
+            fn try_from(v: f64) -> Result<Self, Self::Error> {
+                #from_checks
+                Err(format!(#err_msg, v))
+            }
+        }
+
+        impl std::fmt::Display for #name {
+            fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                let v: f64 = (*self).into();
+                std::fmt::Display::fmt(&v, f)
+            }
+        }
+    }
+}
+
+/// Rust variant name for a number enum value: `1.5` → `V1_5`,
+/// `-0.25` → `VNeg0_25`. Non-finite values can't appear in JSON.
+fn number_variant_name(value: f64) -> String {
+    let digits = value
+        .abs()
+        .to_string()
+        .replace(['.', '+'], "_")
+        .replace('e', "E");
+    if value.is_sign_negative() && value != 0.0 {
+        format!("VNeg{digits}")
+    } else {
+        format!("V{digits}")
     }
 }
 

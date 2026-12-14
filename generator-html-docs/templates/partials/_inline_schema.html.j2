@@ -48,7 +48,7 @@
     </details>
     {% endif %}
 
-  {% elif inline.kind == "enum-string" or inline.kind == "enum-int" %}
+  {% elif inline.kind == "enum-string" or inline.kind == "enum-int" or inline.kind == "enum-bool" or inline.kind == "enum-number" %}
     <p>One of:</p>
     <ul class="enum-values">
       {% for v in inline.enum_values %}<li><code>{{ v }}</code></li>{% endfor %}

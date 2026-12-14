@@ -59,7 +59,7 @@
     <h2 id="items-heading">Items</h2>
     <p>Each element is {% set t = schema.array_items %}{% include "partials/_typeref.html.j2" %}.</p>
   </section>
-  {% elif schema.kind == "enum-string" or schema.kind == "enum-int" %}
+  {% elif schema.kind == "enum-string" or schema.kind == "enum-int" or schema.kind == "enum-bool" or schema.kind == "enum-number" %}
   <section aria-labelledby="enum-heading">
     <h2 id="enum-heading">Allowed values</h2>
     <ul class="enum-values">
