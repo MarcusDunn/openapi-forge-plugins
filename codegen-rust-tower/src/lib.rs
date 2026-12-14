@@ -18,3 +18,4 @@ pub mod emit;
 mod operation_impl;
 
 pub use emit::{all, Outcome};
+pub use operation_impl::is_json_media_type;

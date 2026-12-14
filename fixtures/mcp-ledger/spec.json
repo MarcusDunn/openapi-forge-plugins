@@ -1,0 +1,174 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Ledger API",
+    "version": "0.1.0",
+    "description": "Small double-entry ledger API used to exercise the Rust server and MCP generators."
+  },
+  "servers": [{ "url": "http://ledger.ledger.svc.cluster.local" }],
+  "security": [{ "keycloak": [] }],
+  "paths": {
+    "/health": {
+      "get": {
+        "operationId": "health",
+        "security": [],
+        "responses": { "204": { "description": "Healthy." } }
+      }
+    },
+    "/statements": {
+      "post": {
+        "operationId": "uploadStatement",
+        "summary": "Upload a bank statement and break it into transactions.",
+        "parameters": [
+          { "name": "X-Statement-Filename", "in": "header", "required": true, "schema": { "type": "string" } },
+          { "name": "auto_categorize", "in": "query", "required": false, "schema": { "type": "boolean" } }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": { "application/octet-stream": { "schema": { "type": "string", "format": "binary" } } }
+        },
+        "responses": {
+          "201": { "description": "Imported.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Statement" } } } },
+          "409": { "description": "Already imported.", "content": { "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } } } }
+        }
+      }
+    },
+    "/transactions": {
+      "get": {
+        "operationId": "listTransactions",
+        "summary": "List transactions.",
+        "description": "Filter by account, flag and tag. Newest first.",
+        "x-mcp": "read",
+        "parameters": [
+          { "name": "account", "in": "query", "required": false, "schema": { "type": "string" } },
+          { "name": "flagged", "in": "query", "required": false, "schema": { "type": "boolean" } },
+          { "name": "tag", "in": "query", "required": false, "schema": { "type": "array", "items": { "type": "string" } } },
+          { "name": "limit", "in": "query", "required": false, "schema": { "type": "integer", "format": "int32" } }
+        ],
+        "responses": {
+          "200": { "description": "Matching transactions.", "content": { "application/json": { "schema": { "type": "array", "items": { "$ref": "#/components/schemas/Transaction" } } } } }
+        }
+      }
+    },
+    "/transactions/{transactionId}": {
+      "parameters": [
+        { "name": "transactionId", "in": "path", "required": true, "schema": { "type": "string" } }
+      ],
+      "get": {
+        "operationId": "getTransaction",
+        "summary": "Get one transaction.",
+        "x-mcp": "read",
+        "responses": {
+          "200": { "description": "The transaction.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Transaction" } } } },
+          "404": { "description": "No such transaction.", "content": { "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } } } }
+        }
+      },
+      "patch": {
+        "operationId": "updateTransaction",
+        "summary": "Set a transaction's category or flag.",
+        "x-mcp": "write",
+        "parameters": [
+          { "name": "dry_run", "in": "query", "required": false, "schema": { "type": "boolean" } },
+          { "name": "If-Match", "in": "header", "required": false, "schema": { "type": "string" } }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/TransactionPatch" } } }
+        },
+        "responses": {
+          "200": { "description": "Updated (or, with dry_run, what would change).", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Transaction" } } } },
+          "404": { "description": "No such transaction.", "content": { "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } } } },
+          "4XX": { "description": "Rejected.", "content": { "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } } } }
+        }
+      }
+    },
+    "/categorize-jobs": {
+      "post": {
+        "operationId": "createCategorizeJob",
+        "summary": "Queue transactions for automatic categorizing.",
+        "x-mcp": "write",
+        "parameters": [
+          { "name": "dry_run", "in": "query", "required": false, "schema": { "type": "boolean" } }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/CategorizeJobRequest" } } }
+        },
+        "responses": {
+          "202": { "description": "Queued.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/CategorizeJob" } } } },
+          "default": { "description": "Error.", "content": { "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } } } }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "keycloak": {
+        "type": "openIdConnect",
+        "openIdConnectUrl": "https://keycloak.example/realms/home/.well-known/openid-configuration"
+      }
+    },
+    "schemas": {
+      "CategorySource": {
+        "type": "string",
+        "enum": ["manual", "rule", "history", "llm", "transfer", "placeholder"]
+      },
+      "Transaction": {
+        "type": "object",
+        "required": ["id", "date", "description", "amount", "account", "flagged", "category_source"],
+        "properties": {
+          "id": { "type": "string" },
+          "date": { "type": "string", "format": "date" },
+          "description": { "type": "string" },
+          "amount": { "type": "string", "description": "Decimal amount, as a string." },
+          "account": { "type": "string" },
+          "category": { "type": ["string", "null"] },
+          "flagged": { "type": "boolean" },
+          "category_source": { "$ref": "#/components/schemas/CategorySource" }
+        }
+      },
+      "TransactionPatch": {
+        "type": "object",
+        "properties": {
+          "category": { "type": "string" },
+          "flagged": { "type": "boolean" }
+        }
+      },
+      "CategorizeJobRequest": {
+        "type": "object",
+        "required": ["transaction_ids"],
+        "properties": {
+          "transaction_ids": { "type": "array", "items": { "type": "string" }, "minItems": 1 }
+        }
+      },
+      "CategorizeJob": {
+        "type": "object",
+        "required": ["job_id", "status"],
+        "properties": {
+          "job_id": { "type": "string" },
+          "status": { "type": "string", "enum": ["queued", "dry_run"] },
+          "transaction_count": { "type": "integer" }
+        }
+      },
+      "Statement": {
+        "type": "object",
+        "required": ["statement_id", "detected_type", "transaction_ids"],
+        "properties": {
+          "statement_id": { "type": "string" },
+          "detected_type": { "type": "string" },
+          "transaction_ids": { "type": "array", "items": { "type": "string" } }
+        }
+      },
+      "Problem": {
+        "type": "object",
+        "required": ["title", "status"],
+        "properties": {
+          "type": { "type": "string" },
+          "title": { "type": "string" },
+          "status": { "type": "integer" },
+          "detail": { "type": "string" }
+        }
+      }
+    }
+  }
+}
