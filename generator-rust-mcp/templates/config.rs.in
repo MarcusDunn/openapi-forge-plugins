@@ -16,6 +16,8 @@ pub struct Config {
     pub listen: String,
     pub resource: String,
     pub issuer: String,
+    /// Where to reach the issuer from here, when not at its own URL.
+    pub internal_issuer: Option<String>,
     pub audience: String,
     pub client_id: String,
     pub client_auth: ClientAuth,
@@ -74,6 +76,7 @@ impl Config {
         Ok(Config {
             listen: var("LISTEN").unwrap_or_else(|| "0.0.0.0:8080".to_owned()),
             issuer: required("ISSUER", DEFAULT_ISSUER)?,
+            internal_issuer: var("INTERNAL_ISSUER"),
             audience: var("AUDIENCE").unwrap_or_else(|| resource.clone()),
             resource,
             client_id: required("CLIENT_ID", None)?,

@@ -247,6 +247,7 @@ arguments, results or tokens.
 |---|---|
 | `{prefix}_RESOURCE` | This server's public MCP URL, e.g. `https://mcp.example.com/mcp`. Required. |
 | `{prefix}_ISSUER` | Authorization server issuer URL. Defaults to the spec's openIdConnect issuer. |
+| `{prefix}_INTERNAL_ISSUER` | Where this server reaches the issuer, when not at its own URL (inside a cluster, say). Discovery is read there and its endpoints under the issuer are moved there; tokens keep `{prefix}_ISSUER`. Optional. |
 | `{prefix}_AUDIENCE` | Audience incoming tokens must carry. Defaults to `{prefix}_RESOURCE`. |
 | `{prefix}_CLIENT_ID` | This server's client id at the authorization server. Required. |
 | `{prefix}_CLIENT_ASSERTION_FILE` | File holding the client assertion. Defaults to `/var/run/secrets/tokens/oidc-token`. |

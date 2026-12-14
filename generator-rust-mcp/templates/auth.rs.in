@@ -96,12 +96,21 @@ pub struct Provider {
 }
 
 /// Read `<issuer>/.well-known/openid-configuration`.
-pub async fn discover(http: &reqwest::Client, issuer: &str) -> Result<Provider, AuthError> {
-    let url = format!(
-        "{}/.well-known/openid-configuration",
-        issuer.trim_end_matches('/')
-    );
-    let provider: Provider = http
+///
+/// `internal` is where this server reaches the issuer when that differs
+/// from the issuer's own URL, as inside a cluster whose authorization
+/// server is published behind a gateway. Discovery is read there, the
+/// document must still name `issuer`, and endpoints under `issuer` are
+/// moved under `internal`. Tokens keep the public issuer.
+pub async fn discover(
+    http: &reqwest::Client,
+    issuer: &str,
+    internal: Option<&str>,
+) -> Result<Provider, AuthError> {
+    let issuer = issuer.trim_end_matches('/');
+    let base = internal.map(|i| i.trim_end_matches('/')).unwrap_or(issuer);
+    let url = format!("{base}/.well-known/openid-configuration");
+    let mut provider: Provider = http
         .get(&url)
         .send()
         .await
@@ -110,11 +119,19 @@ pub async fn discover(http: &reqwest::Client, issuer: &str) -> Result<Provider, 
         .json()
         .await
         .map_err(|e| AuthError::Unavailable(e.to_string()))?;
-    if provider.issuer.trim_end_matches('/') != issuer.trim_end_matches('/') {
+    if provider.issuer.trim_end_matches('/') != issuer {
         return Err(AuthError::Unavailable(format!(
             "discovery document names issuer {} rather than {issuer}",
             provider.issuer
         )));
+    }
+    if base != issuer {
+        let rebase = |endpoint: &str| match endpoint.strip_prefix(issuer) {
+            Some(rest) if rest.is_empty() || rest.starts_with('/') => format!("{base}{rest}"),
+            _ => endpoint.to_owned(),
+        };
+        provider.jwks_uri = rebase(&provider.jwks_uri);
+        provider.token_endpoint = rebase(&provider.token_endpoint);
     }
     Ok(provider)
 }
