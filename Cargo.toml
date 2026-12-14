@@ -6,6 +6,7 @@ members = [
     "transformer-drop-non-json-bodies",
     "transformer-filter-operations",
     "generator-rust-tower",
+    "generator-rust-axum",
     "generator-rust-clap",
     "generator-html-docs",
 ]

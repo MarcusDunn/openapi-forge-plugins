@@ -95,6 +95,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "generator-rust-axum"
+version = "0.1.10"
+dependencies = [
+ "codegen-rust-serde",
+ "forge-plugin-sdk",
+ "prettyplease",
+ "proc-macro2",
+ "quote",
+ "syn",
+]
+
+[[package]]
 name = "generator-rust-clap"
 version = "0.1.10"
 dependencies = [

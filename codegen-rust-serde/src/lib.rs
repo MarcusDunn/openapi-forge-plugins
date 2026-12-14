@@ -21,6 +21,7 @@
 #![forbid(unsafe_code)]
 
 pub mod diagnostics;
+pub mod http;
 pub mod models;
 pub mod naming;
 pub mod types;

@@ -95,6 +95,13 @@ jobs:
             plugins: "generator-rust-tower"
             work_dir: compile-test
             cargo_cmd: test --no-fail-fast
+          # generator-rust-axum emits a server module; the tests serve
+          # it with an in-memory multi-tenant fake and drive requests
+          # through the router.
+          - fixture: axum-ledger
+            plugins: "generator-rust-axum"
+            work_dir: compile-test
+            cargo_cmd: test --no-fail-fast
           # generator-rust-clap emits a complete CLI crate (Cargo.toml +
           # src/main.rs). The generated `out/` *is* the buildable crate, so
           # the `out` row just runs `cargo build` to prove it compiles.
