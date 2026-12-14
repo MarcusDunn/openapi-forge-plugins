@@ -446,7 +446,7 @@ fn rewrite_path_for_format(path: &str, path_params: &[ir::Parameter]) -> String 
 /// structured-syntax suffix (`application/problem+json`,
 /// `application/vnd.api+json`), and either with trailing media-type
 /// parameters (`; charset=utf-8`). Case-insensitive per RFC 9110.
-fn is_json_media_type(media_type: &str) -> bool {
+pub fn is_json_media_type(media_type: &str) -> bool {
     let essence = media_type
         .split(';')
         .next()

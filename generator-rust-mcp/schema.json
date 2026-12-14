@@ -1,0 +1,17 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Override the package / binary name. Defaults to a kebab-case form of info.title with an -mcp suffix."
+    },
+    "envPrefix": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Prefix for the environment variables the server reads at startup. Defaults to the binary name in SCREAMING_SNAKE_CASE."
+    }
+  }
+}

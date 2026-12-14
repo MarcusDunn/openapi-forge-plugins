@@ -1,0 +1,14 @@
+[package]
+name = "codegen-json-schema"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Shared IR → JSON Schema 2020-12 rendering. Consumed by openapi-forge generator plugins."
+
+[dependencies]
+forge-plugin-sdk = { workspace = true, features = ["generator"] }
+
+[lints.rust]
+unsafe_code = "deny"

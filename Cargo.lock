@@ -33,6 +33,13 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "9330f8b2ff13f34540b44e946ef35111825727b38d33286ef986142615121801"
 
 [[package]]
+name = "codegen-json-schema"
+version = "0.1.10"
+dependencies = [
+ "forge-plugin-sdk",
+]
+
+[[package]]
 name = "codegen-rust-serde"
 version = "0.1.10"
 dependencies = [
@@ -98,6 +105,22 @@ dependencies = [
 name = "generator-rust-clap"
 version = "0.1.10"
 dependencies = [
+ "codegen-json-schema",
+ "codegen-rust-serde",
+ "codegen-rust-tower",
+ "forge-plugin-sdk",
+ "prettyplease",
+ "proc-macro2",
+ "quote",
+ "serde",
+ "syn",
+]
+
+[[package]]
+name = "generator-rust-mcp"
+version = "0.1.10"
+dependencies = [
+ "codegen-json-schema",
  "codegen-rust-serde",
  "codegen-rust-tower",
  "forge-plugin-sdk",

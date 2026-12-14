@@ -21,8 +21,8 @@ use quote::{format_ident, quote};
 
 use crate::config::{Config, OAuthConfig};
 use crate::naming::{kebab_case, screaming_snake};
-use crate::schema;
 use crate::tags::{self, TagGroup, TagTree};
+use codegen_json_schema as schema;
 
 /// Outcome of a generation pass. Mirrors [`codegen_rust_tower::Outcome`]
 /// — the embedded tower codegen can reject if the spec references types

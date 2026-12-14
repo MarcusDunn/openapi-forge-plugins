@@ -1,0 +1,25 @@
+[package]
+name = "generator-rust-mcp"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "OpenAPI Forge generator that emits an MCP server crate: operations marked x-mcp become tools that call the API through a generated client, with OAuth token exchange per caller."
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+codegen-rust-serde = { path = "../codegen-rust-serde" }
+codegen-rust-tower = { path = "../codegen-rust-tower" }
+codegen-json-schema = { path = "../codegen-json-schema" }
+forge-plugin-sdk = { workspace = true, features = ["generator"] }
+serde = { workspace = true }
+proc-macro2 = "1"
+quote = "1"
+syn = { version = "2", features = ["full", "parsing"] }
+prettyplease = "0.2"
+
+[lints.rust]
+unsafe_code = "deny"

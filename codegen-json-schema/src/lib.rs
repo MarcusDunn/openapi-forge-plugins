@@ -1,9 +1,10 @@
 //! JSON Schema 2020-12 rendering from the IR's type pool.
 //!
-//! Used to embed body / response schemas as `&'static str` constants in
-//! the generated CLI so users can run `<op> --body-schema` /
-//! `--response-schema` to discover the expected shape without bloating
-//! `--help`.
+//! generator-rust-clap embeds body / response schemas as `&'static str`
+//! constants so users can run `<op> --body-schema` / `--response-schema`;
+//! generator-rust-mcp builds tool input schemas from the same renderer.
+
+#![forbid(unsafe_code)]
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 
@@ -15,7 +16,8 @@ use forge_plugin_sdk::ir::{
 use forge_plugin_sdk::serde_json::{self, json, Map, Value};
 use forge_plugin_sdk::values_ext;
 
-const DIALECT: &str = "https://json-schema.org/draft/2020-12/schema";
+/// The JSON Schema dialect every rendered document declares.
+pub const DIALECT: &str = "https://json-schema.org/draft/2020-12/schema";
 
 /// JSON Schema for the request body. Picks `application/json` if
 /// present, falls back to the first content entry. Returns `None` if
@@ -111,7 +113,10 @@ fn serialize_with_meta(
     serde_json::to_string_pretty(&root).unwrap_or_else(|_| "{}".into())
 }
 
-struct Renderer<'a> {
+/// Renders type references to JSON Schema, inlining each type unless it
+/// recurses, in which case it lands in `$defs` behind a `$ref`. Share one
+/// renderer across the parts of one document so `$defs` collects once.
+pub struct Renderer<'a> {
     types_by_id: HashMap<&'a str, &'a NamedType>,
     values: &'a [IrValue],
     on_stack: HashSet<String>,
@@ -120,7 +125,7 @@ struct Renderer<'a> {
 }
 
 impl<'a> Renderer<'a> {
-    fn new(types: &'a [NamedType], values: &'a [IrValue]) -> Self {
+    pub fn new(types: &'a [NamedType], values: &'a [IrValue]) -> Self {
         let types_by_id = types.iter().map(|t| (t.id.as_str(), t)).collect();
         Self {
             types_by_id,
@@ -131,14 +136,15 @@ impl<'a> Renderer<'a> {
         }
     }
 
-    fn into_defs(self) -> BTreeMap<String, Value> {
+    /// The schemas promoted to `$defs` while rendering, keyed by type id.
+    pub fn into_defs(self) -> BTreeMap<String, Value> {
         self.defs
     }
 
     /// Render a reference to a named type. Inlines the type unless it
     /// participates in a cycle, in which case we promote it to
     /// `$defs` and emit a `$ref`.
-    fn render_ref(&mut self, id: &TypeRef) -> Value {
+    pub fn render_ref(&mut self, id: &TypeRef) -> Value {
         if self.promoted.contains(id) {
             return ref_to(id);
         }
