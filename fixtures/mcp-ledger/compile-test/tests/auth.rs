@@ -124,7 +124,7 @@ fn token(issuer: &str, claims: Value, kid: Option<&str>) -> String {
 }
 
 async fn verifier(issuer: &str) -> OidcVerifier {
-    let provider = discover(&http(), issuer).await.unwrap();
+    let provider = discover(&http(), issuer, None).await.unwrap();
     assert_eq!(provider.token_endpoint, format!("{issuer}/token"));
     OidcVerifier::new(http(), provider.issuer, provider.jwks_uri, AUDIENCE.into())
 }
@@ -229,7 +229,42 @@ async fn discovery_checks_the_issuer() {
     let (issuer, _) = idp().await;
     let other = format!("{issuer}/realms/other");
     assert!(matches!(
-        discover(&http(), &other).await,
+        discover(&http(), &other, None).await,
+        Err(AuthError::Unavailable(_))
+    ));
+}
+
+/// Read inside a cluster: discovery comes from the internal address,
+/// names the public issuer, and its endpoints move to the internal one.
+#[tokio::test]
+async fn discovery_through_an_internal_address() {
+    const PUBLIC: &str = "https://auth.example.com/realms/ledger";
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let internal = format!("http://{}/realms/ledger", listener.local_addr().unwrap());
+    let app = Router::new().route(
+        "/realms/ledger/.well-known/openid-configuration",
+        get(|| async {
+            Json(json!({
+                "issuer": PUBLIC,
+                "jwks_uri": format!("{PUBLIC}/protocol/openid-connect/certs"),
+                "token_endpoint": "https://elsewhere.example.com/token",
+            }))
+        }),
+    );
+    tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+
+    let provider = discover(&http(), PUBLIC, Some(&internal)).await.unwrap();
+    assert_eq!(provider.issuer, PUBLIC);
+    assert_eq!(
+        provider.jwks_uri,
+        format!("{internal}/protocol/openid-connect/certs")
+    );
+    // Not under the issuer: left where the document put it.
+    assert_eq!(provider.token_endpoint, "https://elsewhere.example.com/token");
+
+    // The document must still name the public issuer.
+    assert!(matches!(
+        discover(&http(), "https://other.example.com/realms/ledger", Some(&internal)).await,
         Err(AuthError::Unavailable(_))
     ));
 }
@@ -395,6 +430,7 @@ fn config_reads_the_prefixed_variables() {
     let c = Config::from_lookup(|k| env.get(k).map(|v| v.to_string())).unwrap();
     assert_eq!(c.listen, "0.0.0.0:8080");
     assert_eq!(c.issuer, "https://keycloak.example/realms/home");
+    assert_eq!(c.internal_issuer, None);
     assert_eq!(c.audience, "https://mcp.example.com/mcp");
     assert_eq!(c.api_url, "http://ledger.ledger.svc.cluster.local");
     assert_eq!(

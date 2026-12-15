@@ -23,7 +23,7 @@ async fn run() -> Result<(), Box<dyn std::error::Error>> {
     let http = reqwest::Client::builder()
         .timeout(Duration::from_secs(15))
         .build()?;
-    let provider = auth::discover(&http, &cfg.issuer).await?;
+    let provider = auth::discover(&http, &cfg.issuer, cfg.internal_issuer.as_deref()).await?;
     let verifier = auth::OidcVerifier::new(
         http.clone(),
         provider.issuer.clone(),
